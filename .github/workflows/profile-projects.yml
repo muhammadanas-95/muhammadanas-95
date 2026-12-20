@@ -3,6 +3,7 @@ name: Sync profile projects
 on:
   schedule:
     - cron: '7,22,37,52 * * * *'
+    - cron: '41 3 * * *'  # Daily inactivity check
   workflow_dispatch:
   push:
     branches: [main]
@@ -113,3 +114,33 @@ jobs:
 
 
           update()
+
+      - name: Keep the schedule active after 45 days without a commit
+        if: >-
+          always() && !cancelled() &&
+          (github.event_name != 'schedule' || github.event.schedule == '41 3 * * *')
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          set -euo pipefail
+          base="repos/$GITHUB_REPOSITORY"
+          head=$(gh api "$base/commits/$DEFAULT_BRANCH")
+          last=$(jq -er '.commit.committer.date' <<<"$head")
+          since=$(date -u -d "$last" +%s)
+          if (( $(date -u +%s) - since < 45 * 86400 )); then
+            echo "Recent activity on $DEFAULT_BRANCH. No maintenance needed."
+            exit 0
+          fi
+
+          # Reuse the exact tree so the commit changes no files.
+          parent=$(jq -er '.sha' <<<"$head")
+          tree=$(jq -er '.commit.tree.sha' <<<"$head")
+          next=$(gh api --method POST "$base/git/commits" \
+            -f message='chore: keep the profile sync schedule active' \
+            -f "tree=$tree" -f "parents[]=$parent" --jq '.sha')
+          # Reject a concurrent branch change rather than overwrite it.
+          gh api --method PATCH "$base/git/refs/heads/$DEFAULT_BRANCH" \
+            -f "sha=$next" -F force=false --silent
+          echo "Recorded maintenance without changing any files."
