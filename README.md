@@ -24,7 +24,7 @@ I build full-stack web applications, APIs and AI agents that automate business w
 
 <!-- projects:start -->
 
-[Orvello AI](https://github.com/muhammadanas-95/call-automation) · [Gold, Silver & Jewellers](https://github.com/muhammadanas-95/Gold-silver-and-jewellers) · [Library Management System](https://github.com/muhammadanas-95/Library-management-system) · [Tech Mart](https://github.com/muhammadanas-95/Ecommerce-store) · [AR Interior](https://github.com/muhammadanas-95/Arinterior-website)
+[Orvello AI](https://github.com/muhammadanas-95/call-automation) · [Gold, Silver & Jewellers](https://github.com/muhammadanas-95/Gold-silver-and-jewellers) · [Library Management System](https://github.com/muhammadanas-95/Library-management-system) · [Tech Mart](https://github.com/muhammadanas-95/Ecommerce-store) · [AR Interior](https://github.com/muhammadanas-95/Arinterior-website) · [Restaurant POS](https://github.com/muhammadanas-95/Restaurant-pos-Software)
 
 <!-- projects:end -->
 
