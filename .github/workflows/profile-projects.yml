@@ -1,0 +1,115 @@
+name: Sync profile projects
+
+on:
+  schedule:
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/profile-projects.yml']
+
+permissions:
+  contents: write
+
+concurrency:
+  group: profile-projects
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Refresh only the project links
+        shell: python
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          import base64
+          import json
+          import os
+          from urllib.request import Request, urlopen
+
+          repo = os.environ["GITHUB_REPOSITORY"]
+          owner, profile = repo.split("/")
+          contents = f"/repos/{repo}/contents/README.md"
+
+          # Retain the original display names and order, even after repository renames.
+          featured = {
+              1499899486: "Orvello AI",
+              1328195067: "Gold, Silver & Jewellers",
+              1328195605: "Library Management System",
+              1328195877: "Tech Mart",
+              1328192493: "AR Interior",
+          }
+          # Existing repositories deliberately left out of the original portfolio.
+          omitted = {1328192973, 1328193951, 1328196376}
+
+
+          def api(path, payload=None):
+              headers = {"Accept": "application/vnd.github+json", "User-Agent": "profile-projects"}
+              # Only the profile README needs authentication. Discover projects publicly.
+              if path == contents:
+                  headers["Authorization"] = "Bearer " + os.environ["GH_TOKEN"]
+              data = None
+              if payload is not None:
+                  headers["Content-Type"] = "application/json"
+                  data = json.dumps(payload).encode()
+              request = Request("https://api.github.com" + path, data=data, headers=headers,
+                                method="GET" if data is None else "PUT")
+              with urlopen(request, timeout=25) as response:
+                  return json.load(response)
+
+
+          def projects():
+              public = {}
+              page = 1
+              while True:
+                  rows = api(f"/users/{owner}/repos?type=owner&sort=created&direction=desc&per_page=100&page={page}")
+                  if not isinstance(rows, list):
+                      raise ValueError("Invalid repository list")
+                  for item in rows:
+                      if (item["private"] is False and item["visibility"] == "public"
+                              and item["owner"]["login"].lower() == owner.lower()):
+                          public[item["id"]] = item["name"]
+                  if len(rows) < 100:
+                      break
+                  page += 1
+
+              if profile not in public.values():
+                  raise ValueError("Incomplete public list. Keeping the current README.")
+              ids = [i for i in featured if i in public]
+              ids.extend(i for i in public if i not in featured and i not in omitted)
+              links = []
+              for i in ids:
+                  name = public[i]
+                  if name.lower() == profile.lower():
+                      continue
+                  label = featured.get(i, name.replace("_", r"\_"))
+                  links.append(f"[{label}](https://github.com/{owner}/{name})")
+              return " · ".join(links)
+
+
+          def update():
+              file = api(contents)
+              readme = base64.b64decode(file["content"]).decode()
+              start = "<!-- projects:start -->"
+              end = "<!-- projects:end -->"
+              if readme.count(start) != 1 or readme.count(end) != 1:
+                  raise ValueError("Expected one pair of project markers")
+              before, rest = readme.split(start)
+              _, after = rest.split(end)
+              links = projects()
+              updated = f"{before}{start}\n\n{links}\n\n{end}{after}"
+              if updated == readme:
+                  print("Project links are up to date.")
+                  return
+              api(contents, {
+                  "message": "docs: sync public project links",
+                  "sha": file["sha"],
+                  "content": base64.b64encode(updated.encode()).decode(),
+              })
+              print("Updated project links.")
+
+
+          update()
