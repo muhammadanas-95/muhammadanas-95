@@ -42,9 +42,10 @@ jobs:
               1328195605: "Library Management System",
               1328195877: "Tech Mart",
               1328192493: "AR Interior",
+              1328193951: "Restaurant POS",
           }
           # Existing repositories deliberately left out of the original portfolio.
-          omitted = {1328192973, 1328193951, 1328196376}
+          omitted = {1328192973, 1328196376}
 
 
           def api(path, payload=None):
